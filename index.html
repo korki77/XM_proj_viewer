@@ -1,1 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gantt Timeline Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#0A0C11;
+    --panel:#12151E;
+    --panel-2:#171B26;
+    --hairline:#242938;
+    --hairline-soft:#1A1E2A;
+    --text-hi:#EDEEF2;
+    --text-mid:#9BA1B0;
+    --text-low:#5A6070;
+    --gold:#C9A15A;
+    --gold-soft:rgba(201,161,90,0.14);
+    --today-line:#E4B75C;
+    --danger:#C97A6B;
+  }
 
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(201,161,90,0.06), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(95,176,170,0.05), transparent 55%),
+      var(--void);
+    color:var(--text-hi);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+
+  .wrap{
+    max-width:1400px;
+    margin:0 auto;
+    padding:56px 40px 80px;
+  }
+
+  /* ---------- Header ---------- */
+  .masthead{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:32px;
+    padding-bottom:28px;
+    border-bottom:1px solid var(--hairline);
+    margin-bottom:32px;
+    flex-wrap:wrap;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:14px;
+  }
+  h1{
+    font-family:'Fraunces',serif;
+    font-weight:500;
+    font-size:clamp(26px,3.2vw,40px);
+    letter-spacing:-0.01em;
+    margin:0;
+    line-height:1.05;
+    color:var(--text-hi);
+  }
+  .masthead-right{
+    display:flex;
+    gap:36px;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .stat{ text-align:right; }
+  .stat .num{ font-size:24px; font-weight:600; color:var(--text-hi); line-height:1.1; }
+  .stat .lbl{ font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-low); margin-top:4px; }
+
+  /* ---------- Upload zone ---------- */
+  .dropzone{
+    border:1.5px dashed var(--hairline);
+    border-radius:12px;
+    background:var(--panel);
+    padding:56px 32px;
+    text-align:center;
+    cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .dropzone:hover, .dropzone.drag{
+    border-color:var(--gold);
+    background:var(--gold-soft);
+  }
+  .dropzone .icon{
+    width:38px;height:38px;
+    margin:0 auto 16px;
+    color:var(--gold);
+  }
+  .dropzone h2{
+    font-family:'Fraunces',serif;
+    font-weight:500;
+    font-size:20px;
+    margin:0 0 8px;
+  }
+  .dropzone p{
+    color:var(--text-mid);
+    font-size:13px;
+    margin:0 0 18px;
+    line-height:1.5;
+  }
+  .dropzone .fmt{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    color:var(--text-low);
+    background:var(--panel-2);
+    border:1px solid var(--hairline);
+    display:inline-block;
+    padding:8px 14px;
+    border-radius:8px;
+    text-align:left;
+    line-height:1.6;
+  }
+  .btn{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+    letter-spacing:0.03em;
+    color:var(--void);
+    background:var(--gold);
+    border:none;
+    padding:10px 18px;
+    border-radius:7px;
+    cursor:pointer;
+    font-weight:600;
+  }
+  .btn:hover{ filter:brightness(1.08); }
+  .btn-ghost{
+    background:transparent;
+    color:var(--text-mid);
+    border:1px solid var(--hairline);
+  }
+  .btn-ghost:hover{ color:var(--text-hi); border-color:var(--text-low); }
+  #fileInput{ display:none; }
+
+  .error-box{
+    display:none;
+    margin-top:16px;
+    border:1px solid rgba(201,122,107,0.4);
+    background:rgba(201,122,107,0.08);
+    color:var(--danger);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:12px 16px;
+    border-radius:8px;
+  }
+
+  /* ---------- Toolbar ---------- */
+  .toolbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .today-flag{
+    display:flex; align-items:center; gap:8px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px; color:var(--gold); letter-spacing:0.04em;
+  }
+  .today-flag .dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--today-line);
+    box-shadow:0 0 0 4px rgba(228,183,92,0.15);
+  }
+  .toolbar-right{ display:flex; align-items:center; gap:14px; }
+  .hint{ font-size:11px; color:var(--text-low); font-family:'IBM Plex Mono',monospace; }
+
+  /* ---------- Gantt shell ---------- */
+  .gantt{
+    background:var(--panel);
+    border:1px solid var(--hairline);
+    border-radius:10px;
+    overflow:hidden;
+  }
+  .gantt-scroll{ overflow-x:auto; }
+  .gantt-inner{ min-width:920px; position:relative; }
+
+  .g-head{
+    display:grid;
+    grid-template-columns:280px 1fr;
+    border-bottom:1px solid var(--hairline);
+    background:var(--panel-2);
+    position:sticky; top:0; z-index:3;
+  }
+  .g-head .side{
+    padding:14px 20px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10px; letter-spacing:0.1em; text-transform:uppercase;
+    color:var(--text-low);
+    display:flex; align-items:center;
+    border-right:1px solid var(--hairline);
+  }
+  .g-head .months{ position:relative; height:44px; }
+  .month-tick{
+    position:absolute; top:0; bottom:0;
+    border-left:1px solid var(--hairline);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px; color:var(--text-mid);
+    padding:14px 0 0 10px; letter-spacing:0.04em;
+  }
+
+  .g-body{ position:relative; }
+  .week-grid{ position:absolute; inset:0; pointer-events:none; }
+  .week-line{ position:absolute; top:0; bottom:0; border-left:1px solid var(--hairline-soft); }
+  .today-line{ position:absolute; top:0; bottom:0; width:2px; background:var(--today-line); z-index:2; }
+  .today-line::after{
+    content:'TODAY';
+    position:absolute; top:-2px; left:6px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:9px; letter-spacing:0.08em; color:var(--today-line);
+    background:var(--panel); padding:1px 5px; border-radius:3px;
+    border:1px solid rgba(228,183,92,0.35);
+  }
+
+  .row{ display:grid; grid-template-columns:280px 1fr; border-bottom:1px solid var(--hairline-soft); }
+  .row:last-child{ border-bottom:none; }
+  .row .side{ padding:14px 20px; border-right:1px solid var(--hairline); cursor:pointer; user-select:none; }
+  .row .side:hover{ background:rgba(255,255,255,0.015); }
+  .side-top{ display:flex; align-items:center; gap:8px; }
+  .caret{ width:10px;height:10px; flex:none; color:var(--text-low); transition:transform .18s ease; }
+  .row.open .caret{ transform:rotate(90deg); }
+  .phase-id{ font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-low); letter-spacing:0.03em; }
+  .phase-name{ font-family:'Inter',sans-serif; font-weight:600; font-size:13.5px; color:var(--text-hi); margin-top:2px; }
+  .phase-dates{ font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-low); margin-top:3px; }
+
+  .track{ position:relative; min-height:56px; display:flex; align-items:center; }
+  .bar{
+    position:absolute; height:22px; border-radius:5px;
+    display:flex; align-items:center; padding:0 10px;
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; font-weight:500;
+    color:#12151E; white-space:nowrap; overflow:hidden;
+    box-shadow:0 1px 0 rgba(255,255,255,0.12) inset, 0 4px 10px rgba(0,0,0,0.35);
+  }
+  .bar .len-days{ opacity:0.65; margin-left:6px; font-weight:400; }
+
+  .subrows{ display:none; grid-column:1 / -1; background:rgba(255,255,255,0.012); }
+  .row.open .subrows{ display:block; }
+  .subrow{ display:grid; grid-template-columns:280px 1fr; border-top:1px solid var(--hairline-soft); }
+  .subrow .side{ padding:9px 20px 9px 44px; border-right:1px solid var(--hairline); cursor:default; }
+  .subrow .side:hover{ background:transparent; }
+  .sub-id{ font-family:'IBM Plex Mono',monospace; font-size:9.5px; color:var(--text-low); }
+  .sub-name{ font-size:12px; color:var(--text-mid); margin-top:1px; }
+  .subrow .track{ min-height:34px; }
+  .sub-tick{ position:absolute; height:6px; border-radius:3px; opacity:0.55; }
+
+  /* ---------- Unscheduled ---------- */
+  .unscheduled{ margin-top:28px; }
+  .unscheduled h2{
+    font-family:'Fraunces',serif; font-weight:500; font-size:16px;
+    color:var(--text-hi); margin:0 0 4px;
+  }
+  .unscheduled .sub{ font-size:11.5px; color:var(--text-low); margin-bottom:14px; font-family:'IBM Plex Mono',monospace; }
+  .backlog-card{
+    background:var(--panel); border:1px solid var(--hairline); border-radius:10px;
+    padding:18px 22px; margin-bottom:12px;
+    display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:16px;
+  }
+  .backlog-left{ display:flex; align-items:center; gap:12px; min-width:180px; }
+  .backlog-id{ font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--text-low); }
+  .backlog-name{ font-weight:600; font-size:14px; }
+  .chip-row{ display:flex; flex-wrap:wrap; gap:8px; flex:1; }
+  .chip{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--text-mid);
+    background:var(--panel-2); border:1px solid var(--hairline); border-radius:20px; padding:5px 12px;
+  }
+
+  .footnote{
+    margin-top:28px;
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--text-low);
+    text-align:center; letter-spacing:0.03em;
+  }
+
+  #viewerState{ display:none; }
+
+  @media (max-width:720px){
+    .wrap{ padding:32px 16px 60px; }
+    .masthead{ flex-direction:column; align-items:flex-start; }
+    .masthead-right{ gap:22px; }
+  }
+
+  /* ---------- Print / PDF ---------- */
+  .print-header{ display:none; }
+  @media print{
+    @page{ size:A4 landscape; margin:14mm; }
+    html,body{ background:#fff !important; }
+    body{
+      background:#fff !important;
+      color:#1A1D24;
+    }
+    .wrap{ max-width:none; padding:0; }
+    .masthead, .toolbar, .footnote{ display:none !important; }
+    .print-header{
+      display:block;
+      margin-bottom:18px;
+    }
+    .print-header h1{
+      font-family:'Fraunces',serif;
+      font-weight:500;
+      font-size:24px;
+      margin:0 0 4px;
+      color:#1A1D24;
+    }
+    .print-header .meta{
+      font-family:'IBM Plex Mono',monospace;
+      font-size:10px;
+      color:#666;
+      letter-spacing:0.04em;
+    }
+    .gantt{
+      background:#fff;
+      border:1px solid #D8DAE1;
+      border-radius:0;
+      box-shadow:none;
+    }
+    .gantt-scroll{ overflow:visible; }
+    .gantt-inner{ min-width:0; }
+    .g-head{
+      background:#F4F5F7;
+      border-bottom:1px solid #D8DAE1;
+      position:static;
+    }
+    .g-head .side{ border-right:1px solid #D8DAE1; color:#666; }
+    .month-tick{ border-left:1px solid #D8DAE1; color:#444; }
+    .row{ border-bottom:1px solid #E4E6EB; break-inside:avoid; }
+    .row .side{ border-right:1px solid #E4E6EB; cursor:default; }
+    .row .side:hover{ background:transparent; }
+    .caret{ display:none; }
+    .phase-id, .sub-id{ color:#8A8F9C; }
+    .phase-name{ color:#1A1D24; }
+    .phase-dates{ color:#8A8F9C; }
+    .bar{
+      color:#1A1D24 !important;
+      box-shadow:none;
+      border:1px solid rgba(0,0,0,0.15);
+    }
+    .subrows{ display:block !important; background:#FAFAFB; }
+    .subrow{ border-top:1px solid #ECEDF1; break-inside:avoid; }
+    .subrow .side{ border-right:1px solid #ECEDF1; }
+    .sub-name{ color:#4A4E5A; }
+    .week-line{ border-left:1px solid #EEEFF3; }
+    .today-line{ background:#C9A15A; }
+    .today-line::after{ background:#fff; color:#8A6A2E; border-color:#C9A15A; }
+    .unscheduled{ margin-top:24px; break-inside:avoid; page-break-before:auto; }
+    .unscheduled h2{ color:#1A1D24; }
+    .unscheduled .sub{ color:#8A8F9C; }
+    .backlog-card{ background:#fff; border:1px solid #E4E6EB; break-inside:avoid; }
+    .backlog-name{ color:#1A1D24; }
+    .chip{ background:#F4F5F7; border:1px solid #E4E6EB; color:#4A4E5A; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div>
+      <div class="eyebrow">Program Timeline</div>
+      <h1 id="pageTitle">Gantt Timeline Viewer</h1>
+    </div>
+    <div class="masthead-right" id="statsRow" style="display:none;">
+      <div class="stat"><div class="num" id="statPhases">–</div><div class="lbl">Phases</div></div>
+      <div class="stat"><div class="num" id="statTasks">–</div><div class="lbl">Tasks</div></div>
+      <div class="stat"><div class="num" id="statWeeks">–</div><div class="lbl">Weeks</div></div>
+    </div>
+  </div>
+
+  <!-- Upload state -->
+  <div id="uploadState">
+    <div class="dropzone" id="dropzone">
+      <svg class="icon" viewBox="0 0 24 24" fill="none"><path d="M12 4v11m0-11l4 4m-4-4l-4 4M5 17v2a2 2 0 002 2h10a2 2 0 002-2v-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h2>Drop a Jira CSV export here</h2>
+      <p>Or click to browse. Everything is parsed locally in your browser — nothing is uploaded anywhere.</p>
+      <button class="btn" type="button" id="browseBtn">Choose CSV file</button>
+      <input type="file" id="fileInput" accept=".csv,text/csv">
+      <div style="margin-top:22px;">
+        <div class="fmt">Expected columns:<br>Issue key, Issue id, Summary, Status,<br>Parent, Parent key, Parent summary,<br>Custom field (Start date), Due date</div>
+      </div>
+      <div class="error-box" id="errorBox"></div>
+    </div>
+  </div>
+
+  <!-- Viewer state -->
+  <div id="viewerState">
+    <div class="toolbar">
+      <div class="today-flag"><span class="dot"></span>Today — <span id="todayLabel"></span></div>
+      <div class="toolbar-right">
+        <span class="hint">Click a phase row to expand its tasks</span>
+        <button class="btn" type="button" id="exportPdfBtn">Export to PDF</button>
+        <button class="btn btn-ghost" type="button" id="loadAnotherBtn">Load another CSV</button>
+      </div>
+    </div>
+
+    <div class="print-header">
+      <h1 id="printTitle"></h1>
+      <div class="meta" id="printMeta"></div>
+    </div>
+
+    <div class="gantt">
+      <div class="gantt-scroll">
+        <div class="gantt-inner" id="ganttInner">
+          <div class="g-head">
+            <div class="side">Phase</div>
+            <div class="months" id="monthsRow"></div>
+          </div>
+          <div class="g-body" id="ganttBody"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="unscheduled" id="unscheduledSection" style="display:none;">
+      <h2>Unscheduled</h2>
+      <div class="sub">Items with no start/due date on either themselves or their parent</div>
+      <div id="backlogCards"></div>
+    </div>
+
+    <div class="footnote" id="footnote"></div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  const DAY = 86400000;
+  const palette = ['#C9A15A','#5FB0AA','#B97B82','#6E8CAE','#8FA37E','#9B7EA3'];
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const browseBtn = document.getElementById('browseBtn');
+  const errorBox = document.getElementById('errorBox');
+  const uploadState = document.getElementById('uploadState');
+  const viewerState = document.getElementById('viewerState');
+  const statsRow = document.getElementById('statsRow');
+  const loadAnotherBtn = document.getElementById('loadAnotherBtn');
+
+  browseBtn.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('click', (e) => { if(e.target === browseBtn) return; fileInput.click(); });
+  fileInput.addEventListener('change', e => { if(e.target.files[0]) handleFile(e.target.files[0]); });
+
+  ['dragenter','dragover'].forEach(evt => dropzone.addEventListener(evt, e => {
+    e.preventDefault(); dropzone.classList.add('drag');
+  }));
+  ['dragleave','drop'].forEach(evt => dropzone.addEventListener(evt, e => {
+    e.preventDefault(); dropzone.classList.remove('drag');
+  }));
+  dropzone.addEventListener('drop', e => {
+    const f = e.dataTransfer.files[0];
+    if(f) handleFile(f);
+  });
+
+  const exportPdfBtn = document.getElementById('exportPdfBtn');
+  exportPdfBtn.addEventListener('click', () => {
+    document.getElementById('printTitle').textContent = document.getElementById('pageTitle').textContent;
+    document.getElementById('printMeta').textContent =
+      'Generated ' + new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+
+    // remember which rows were open, then expand all for a complete printed plan
+    const rows = document.querySelectorAll('.row');
+    const wasOpen = new Set();
+    rows.forEach(r => { if(r.classList.contains('open')) wasOpen.add(r); r.classList.add('open'); });
+
+    const restore = () => {
+      rows.forEach(r => { if(!wasOpen.has(r)) r.classList.remove('open'); });
+      window.removeEventListener('afterprint', restore);
+    };
+    window.addEventListener('afterprint', restore);
+
+    window.print();
+  });
+
+  loadAnotherBtn.addEventListener('click', () => {
+    viewerState.style.display = 'none';
+    statsRow.style.display = 'none';
+    uploadState.style.display = 'block';
+    errorBox.style.display = 'none';
+    fileInput.value = '';
+  });
+
+  function handleFile(file){
+    errorBox.style.display = 'none';
+    const reader = new FileReader();
+    reader.onload = e => {
+      try{
+        const rows = parseCSV(e.target.result);
+        render(rows, file.name);
+      }catch(err){
+        showError(err.message || 'Could not parse this file.');
+      }
+    };
+    reader.onerror = () => showError('Could not read this file.');
+    reader.readAsText(file);
+  }
+
+  function showError(msg){
+    errorBox.textContent = '⚠ ' + msg;
+    errorBox.style.display = 'block';
+  }
+
+  // ---------- RFC4180-ish CSV parser ----------
+  function parseCSV(text){
+    text = text.replace(/^\uFEFF/, ''); // strip BOM
+    const rows = [];
+    let row = [], field = '', inQuotes = false;
+    for(let i = 0; i < text.length; i++){
+      const c = text[i], next = text[i+1];
+      if(inQuotes){
+        if(c === '"' && next === '"'){ field += '"'; i++; }
+        else if(c === '"'){ inQuotes = false; }
+        else { field += c; }
+      } else {
+        if(c === '"'){ inQuotes = true; }
+        else if(c === ','){ row.push(field); field = ''; }
+        else if(c === '\r'){ /* skip */ }
+        else if(c === '\n'){ row.push(field); rows.push(row); row = []; field = ''; }
+        else { field += c; }
+      }
+    }
+    if(field.length || row.length){ row.push(field); rows.push(row); }
+    const filtered = rows.filter(r => r.some(c => c.trim() !== ''));
+    if(filtered.length < 2) throw new Error('The file has no data rows.');
+
+    const header = filtered[0].map(h => h.trim().toLowerCase());
+    const idx = name => header.indexOf(name);
+    const colKey       = idx('issue key');
+    const colId        = idx('issue id');
+    const colSummary   = idx('summary');
+    const colStatus    = idx('status');
+    const colParent    = idx('parent');
+    const colStart     = header.findIndex(h => h.includes('start date'));
+    const colDue       = idx('due date');
+
+    if(colKey === -1 || colId === -1 || colSummary === -1 || colParent === -1){
+      throw new Error('Missing expected columns (need at least Issue key, Issue id, Summary, Parent).');
+    }
+
+    return filtered.slice(1).map(r => ({
+      key: (r[colKey]||'').trim(),
+      id: (r[colId]||'').trim(),
+      summary: (r[colSummary]||'').trim(),
+      status: colStatus > -1 ? (r[colStatus]||'').trim() : '',
+      parentId: (r[colParent]||'').trim(),
+      start: colStart > -1 ? parseDate(r[colStart]) : null,
+      due: colDue > -1 ? parseDate(r[colDue]) : null,
+    })).filter(r => r.key);
+  }
+
+  function parseDate(raw){
+    if(!raw) return null;
+    raw = raw.trim();
+    if(!raw) return null;
+    const datePart = raw.split(' ')[0];
+    const m = datePart.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if(m){
+      return new Date(parseInt(m[3]), parseInt(m[1])-1, parseInt(m[2]));
+    }
+    const iso = new Date(datePart);
+    return isNaN(iso) ? null : iso;
+  }
+
+  // ---------- Build hierarchy & render ----------
+  function render(rows, filename){
+    const byId = {};
+    rows.forEach(r => { if(r.id) byId[r.id] = r; });
+
+    const roots = rows.filter(r => !r.parentId || !byId[r.parentId]);
+    if(roots.length === 0) throw new Error('Could not find a root issue (a row with no matching parent).');
+
+    // pick the root with the most descendants as "the" project if several exist
+    const childrenOf = pid => rows.filter(r => r.parentId === pid);
+    let bestRoot = roots[0], bestCount = -1;
+    roots.forEach(r => {
+      const c = childrenOf(r.id).length;
+      if(c > bestCount){ bestCount = c; bestRoot = r; }
+    });
+
+    const level1 = childrenOf(bestRoot.id);
+    if(level1.length === 0) throw new Error('The root issue has no child items to build a timeline from.');
+
+    const phases = [];
+    const unscheduled = [];
+
+    level1.forEach(item => {
+      const kids = childrenOf(item.id).map(k => ({ id: k.key, name: k.summary }));
+      if(item.start && item.due){
+        phases.push({ id: item.key, name: item.summary, start: item.start, due: item.due, subtasks: kids });
+      } else {
+        unscheduled.push({ id: item.key, name: item.summary, subtasks: kids });
+      }
+    });
+
+    if(phases.length === 0) throw new Error('No child items have both a start date and a due date to plot.');
+
+    phases.sort((a,b) => a.start - b.start);
+
+    document.getElementById('pageTitle').textContent = bestRoot.summary || 'Program Timeline';
+    document.title = (bestRoot.summary || 'Gantt Timeline') + ' — Timeline';
+
+    uploadState.style.display = 'none';
+    viewerState.style.display = 'block';
+    statsRow.style.display = 'flex';
+
+    buildGantt(phases);
+    buildUnscheduled(unscheduled);
+
+    const totalTasks = phases.reduce((s,p)=>s+p.subtasks.length,0) + unscheduled.reduce((s,u)=>s+u.subtasks.length,0);
+    document.getElementById('statPhases').textContent = phases.length;
+    document.getElementById('statTasks').textContent = totalTasks;
+    document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'});
+    document.getElementById('footnote').textContent = `Loaded from ${filename} · ${rows.length} issues parsed`;
+  }
+
+  function buildGantt(phases){
+    const rangeStart = phases[0].start;
+    const rangeEndRaw = phases.reduce((m,p)=> Math.max(m, p.due.getTime()), 0);
+    const padStart = new Date(rangeStart.getTime() - 3*DAY);
+    const padEnd = new Date(rangeEndRaw + 3*DAY);
+    const totalDays = Math.max(1, Math.round((padEnd - padStart)/DAY));
+    const pct = dt => ((dt - padStart)/DAY / totalDays) * 100;
+
+    document.getElementById('statWeeks').textContent = Math.round(totalDays/7);
+
+    const monthsRow = document.getElementById('monthsRow');
+    monthsRow.innerHTML = '';
+    let cursor = new Date(padStart.getFullYear(), padStart.getMonth(), 1);
+    while(cursor <= padEnd){
+      const next = new Date(cursor.getFullYear(), cursor.getMonth()+1, 1);
+      const left = Math.max(0, pct(cursor));
+      const el = document.createElement('div');
+      el.className = 'month-tick';
+      el.style.left = left + '%';
+      el.textContent = cursor.toLocaleDateString('en-US',{month:'short', year:'numeric'});
+      monthsRow.appendChild(el);
+      cursor = next;
+    }
+
+    const body = document.getElementById('ganttBody');
+    body.innerHTML = '';
+    body.style.position = 'relative';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'week-grid';
+    let wc = new Date(padStart);
+    while(wc <= padEnd){
+      const line = document.createElement('div');
+      line.className = 'week-line';
+      line.style.left = pct(wc) + '%';
+      overlay.appendChild(line);
+      wc = new Date(wc.getTime() + 7*DAY);
+    }
+    const today = new Date();
+    if(today >= padStart && today <= padEnd){
+      const t = document.createElement('div');
+      t.className = 'today-line';
+      t.style.left = pct(today) + '%';
+      overlay.appendChild(t);
+    }
+    body.appendChild(overlay);
+
+    phases.forEach((p, i) => {
+      const color = palette[i % palette.length];
+      const left = pct(p.start);
+      const width = Math.max(pct(p.due) - pct(p.start), 1.2);
+      const days = Math.round((p.due - p.start)/DAY);
+
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const side = document.createElement('div');
+      side.className = 'side';
+      side.innerHTML = `
+        <div class="side-top">
+          <svg class="caret" viewBox="0 0 16 16" fill="none"><path d="M5 3l6 5-6 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div>
+            <div class="phase-id">${esc(p.id)}</div>
+            <div class="phase-name">${esc(p.name)}</div>
+          </div>
+        </div>
+        <div class="phase-dates">${fmt(p.start)} → ${fmt(p.due)}</div>
+      `;
+      side.addEventListener('click', () => row.classList.toggle('open'));
+
+      const track = document.createElement('div');
+      track.className = 'track';
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.style.left = left + '%';
+      bar.style.width = width + '%';
+      bar.style.background = `linear-gradient(180deg, ${color}, ${shade(color,-14)})`;
+      bar.innerHTML = `${p.subtasks.length} tasks<span class="len-days">· ${days}d</span>`;
+      track.appendChild(bar);
+
+      row.appendChild(side);
+      row.appendChild(track);
+
+      const subwrap = document.createElement('div');
+      subwrap.className = 'subrows';
+      p.subtasks.forEach(s => {
+        const sr = document.createElement('div');
+        sr.className = 'subrow';
+        const sside = document.createElement('div');
+        sside.className = 'side';
+        sside.innerHTML = `<div class="sub-id">${esc(s.id)}</div><div class="sub-name">${esc(s.name)}</div>`;
+        const strack = document.createElement('div');
+        strack.className = 'track';
+        const tick = document.createElement('div');
+        tick.className = 'sub-tick';
+        tick.style.left = left + '%';
+        tick.style.width = width + '%';
+        tick.style.background = color;
+        strack.appendChild(tick);
+        sr.appendChild(sside);
+        sr.appendChild(strack);
+        subwrap.appendChild(sr);
+      });
+      row.appendChild(subwrap);
+
+      body.appendChild(row);
+    });
+  }
+
+  function buildUnscheduled(unscheduled){
+    const section = document.getElementById('unscheduledSection');
+    const wrap = document.getElementById('backlogCards');
+    wrap.innerHTML = '';
+    if(unscheduled.length === 0){ section.style.display = 'none'; return; }
+    section.style.display = 'block';
+    unscheduled.forEach(item => {
+      const card = document.createElement('div');
+      card.className = 'backlog-card';
+      const chips = item.subtasks.map(s => `<div class="chip">${esc(s.id)} · ${esc(s.name)}</div>`).join('');
+      card.innerHTML = `
+        <div class="backlog-left">
+          <div>
+            <div class="backlog-id">${esc(item.id)}</div>
+            <div class="backlog-name">${esc(item.name)}</div>
+          </div>
+        </div>
+        <div class="chip-row">${chips || '<div class="chip">No sub-items</div>'}</div>
+      `;
+      wrap.appendChild(card);
+    });
+  }
+
+  function fmt(dt){ return dt.toLocaleDateString('en-US',{month:'short', day:'numeric'}); }
+  function esc(s){ return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function shade(hex, amt){
+    const n = parseInt(hex.slice(1),16);
+    let r = (n>>16)+amt, g=(n>>8 & 0xff)+amt, b=(n & 0xff)+amt;
+    r=Math.max(0,Math.min(255,r)); g=Math.max(0,Math.min(255,g)); b=Math.max(0,Math.min(255,b));
+    return `#${(1<<24 | r<<16 | g<<8 | b).toString(16).slice(1)}`;
+  }
+})();
+</script>
+</body>
+</html>
